@@ -5,32 +5,23 @@ local prefix = home.."/.local"
 repositories = {
     ["mew"] = {
         url = "https://codeberg.org/sewn/mew",
-        system = {
-            name = "make"
-        }
     },
     ["nvim"] = {
         url = "https://github.com/neovim/neovim",
-
-        system = {
-            name = "make",
-            build_args = {"-CMAKE_BUILD=Release"},
-        },
+        args = {
+            flags = "-CMAKE_BUILD_TYPE=Release"
+        }
     },
     ["suckless"] = {
         base = true,
         url = "https://git.suckless.org/",
-        -- TODO: later it should automatically detect the build system
-        system = {
-            name = "make"
-        }
     }
 }
 
 systems = {
     ["make"] = {
-        build_cmd = function()
-            os.execute("make");
+        build_cmd = function(args)
+            os.execute("make "..args.flags);
         end,
         install_cmd = function()
             os.execute("make install PREFIX="..prefix);
@@ -39,6 +30,20 @@ systems = {
             os.execute("make uninstall PREFIX="..prefix);
         end,
         root_markers = {"Makefile", "makefile", "config.mk"}
+    },
+    ["meson"] = {
+        build_cmd = function(args)
+            os.execute("meson setup "..args.flags.." --prefix "..prefix.." build");
+            os.execute("meson compile -C build");
+        end,
+        install_cmd = function()
+            os.execute("meson install -C build");
+        end,
+        uninstall_cmd = function()
+            os.execute("ninja uninstall -C build");
+        end,
+        root_markers = {"meson.build", "meson_options.txt"}
+
     }
 }
 

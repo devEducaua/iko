@@ -17,6 +17,7 @@ type Pkg struct {
 	System config.System
 	Url string
 	Repository string
+	RepositorySystem config.RepositorySystem
 	Path string
 }
 
@@ -32,15 +33,6 @@ func GetFilteredPkgs(only, exclude string) (map[string]Pkg, *lua.LState, error) 
 	}
 	return filtered, l, nil;
 }
-
-// func GetRepos(l *lua.LState) (map[string]string, error) {
-// 	r, err := config.ReadRepositories(l);
-// 	if err != nil {
-// 		return nil, err;
-// 	}
-//
-// 	return nil, nil;
-// }
 
 func GetPkgs() (map[string]Pkg, *lua.LState, error) {
 	l, err := config.GetState();
@@ -74,6 +66,7 @@ func GetPkgs() (map[string]Pkg, *lua.LState, error) {
 
 		repo := repositories[pkg.Repository];
 		pkg.System = systems[repo.System.Name];
+		pkg.RepositorySystem = repo.System;
 
 		pkg.Url = repo.Url;
 		if p.Base != "" {
@@ -140,7 +133,7 @@ func Remove(pkg Pkg) error {
 		return err;
 	}
 	fmt.Printf("[REMOVE]: %v\n", pkg);
-	err = pkg.System.Uninstall();
+	err = pkg.System.Uninstall(pkg.RepositorySystem.Args);
 	return err;
 }
 
@@ -165,13 +158,14 @@ func BuildInstall(pkg Pkg) error {
 	}
 	pkg.System = sys;
 
-	err = pkg.System.Build();
+	args := pkg.RepositorySystem.Args.(*lua.LTable);
+	err = pkg.System.Build(args);
 	if err != nil {
 		return err;
 	}
 	fmt.Printf("[BUILD]: %v from %v\n", pkg.Name, pkg.Url);
 	fmt.Printf("[INSTALL]: %v\n", pkg.Name);
-	err = pkg.System.Install();
+	err = pkg.System.Install(pkg.RepositorySystem.Args);
 	return err;
 }
 

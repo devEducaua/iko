@@ -10,10 +10,7 @@ import (
 
 type RepositorySystem struct {
 	Name string
-	// TODO; maybe change to []string
-	BuildArgs string
-	InstallArgs string
-	UninstallArgs string
+	Args lua.LValue//interface{}
 }
 
 type Package struct {
@@ -28,7 +25,7 @@ type Repository struct {
 	System RepositorySystem
 }
 
-type BuildFunc func() error
+type BuildFunc func(args ...lua.LValue) error
 
 type System struct {
 	Name string
@@ -88,12 +85,27 @@ func ReadRepositories(l *lua.LState) (map[string]Repository, error) {
 
 		st, ok := l.GetField(vt, "system").(*lua.LTable);
 		if ok {
-			repo.System.Name = l.GetField(st, "name").String();
+			n := l.GetField(st, "name");
+			if n != lua.LNil {
+				repo.System.Name = n.String();
+			}
+			args := l.GetField(st, "args");
+			repo.System.Args = args;
 		}
 		repos[repo.Name] = repo;
 	})
 
 	return repos, nil;
+}
+
+func SetupFunc(l *lua.LState, fn *lua.LFunction) func(args ...lua.LValue) error {
+	return func (args ...lua.LValue) error {
+		return l.CallByParam(lua.P{
+			Fn: fn,
+			NRet: 0,
+			Protect: true,
+		}, args...);
+	}
 }
 
 func ReadSystems(l *lua.LState) (map[string]System, error) {
@@ -162,14 +174,12 @@ func GetFunctionFromTable(l *lua.LState, table *lua.LTable, name string) (*lua.L
 	return fn, nil;
 }
 
-func LuaToGo(l *lua.LState, fn *lua.LFunction) func () error {
-	return func () error {
-		return l.CallByParam(lua.P{
-			Fn: fn,
-			NRet: 0,
-			Protect: true,
-		});
-	}
+func CallFunc(l *lua.LState, fn *lua.LFunction, args ...lua.LValue) error {
+	return l.CallByParam(lua.P{
+		Fn: fn,
+		NRet: 0,
+		Protect: true,
+	}, args...);
 }
 
 func ReadPackages(l *lua.LState) ([]Package, error) {
