@@ -116,41 +116,42 @@ func ReadSystems(l *lua.LState) (map[string]System, error) {
 		return nil, errors.New("`systems` should be a table");
 	}
 
+	var sysErr error = nil;
 	sysTable.ForEach(func(k, v lua.LValue) {
 		var sys System;
 
 		if k.Type() != lua.LTString {
-			// TODO: handle error
+			sysErr = fmt.Errorf("system key should be a string, be has value of `%v`", k.Type().String());
 			return;
 		}
 		sys.Name = k.String();
-
 		vt, ok := v.(*lua.LTable);
 		if !ok {
-			// TODO: handle error
+			sysErr = fmt.Errorf("system should be a table, on entry: `%v`", k.String());
 			return;
 		}
+
 		bcmd, err := GetFunctionFromTable(l, vt, "build_cmd");
 		if err != nil {
-			fmt.Printf("[ERROR]: %v", err)
+			sysErr = err;
 			return
 		}
 
 		icmd, err := GetFunctionFromTable(l, vt, "install_cmd");
 		if err != nil {
-			fmt.Printf("[ERROR]: %v", err)
+			sysErr = err;
 			return
 		}
 
 		ucmd, err := GetFunctionFromTable(l, vt, "uninstall_cmd");
 		if err != nil {
-			fmt.Printf("[ERROR]: %v", err)
+			sysErr = err;
 			return
 		}
 
-		sys.Build = LuaToGo(l, bcmd);
-		sys.Install = LuaToGo(l, icmd);
-		sys.Uninstall = LuaToGo(l, ucmd);
+		sys.Build = SetupFunc(l, bcmd);
+		sys.Install = SetupFunc(l, icmd);
+		sys.Uninstall = SetupFunc(l, ucmd);
 
 		l.GetField(vt, "root_markers").(*lua.LTable).ForEach(func (k,v lua.LValue) {
 			sys.RootMarkers = append(sys.RootMarkers, v.String()); 
@@ -158,6 +159,9 @@ func ReadSystems(l *lua.LState) (map[string]System, error) {
 
 		systems[sys.Name] = sys;
 	})
+	if sysErr != nil {
+		fmt.Printf("[ERROR]: %v", sysErr)
+	}
 	return systems, nil;
 }
 
